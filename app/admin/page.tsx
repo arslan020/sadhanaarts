@@ -13,7 +13,16 @@ import {
   inputClass,
   labelClass,
 } from "@/components/admin/fields";
-import { DEFAULT_CONTENT, type Artist, type ArtistCategory, type SiteContent, type TeamMember } from "@/lib/content";
+import {
+  DEFAULT_CONTENT,
+  emptyTeamMember,
+  normalizeTeamSections,
+  type Artist,
+  type ArtistCategory,
+  type SiteContent,
+  type TeamMember,
+  type TeamSection,
+} from "@/lib/content";
 
 const TABS = [
   { id: "site", label: "Site" },
@@ -410,10 +419,13 @@ export default function AdminDashboardPage() {
                 + Add area
               </button>
             </Section>
-            <Section title="Meet the Team" description="Add photographs and biographies. You can add more people at any time.">
+            <Section
+              title="Meet the Team"
+              description="Split the team into groups such as Patron and Board members. Rename each section heading and add people to that group."
+            >
               <Field
                 value={content.about.teamHeading || ""}
-                label="Heading"
+                label="Page heading"
                 onChange={(teamHeading) => setContent({ ...content, about: { ...content.about, teamHeading } })}
               />
               <Area
@@ -421,33 +433,76 @@ export default function AdminDashboardPage() {
                 label="Introduction"
                 onChange={(teamIntro) => setContent({ ...content, about: { ...content.about, teamIntro } })}
               />
-              {(content.about.teamMembers || []).map((member, i) => (
-                <TeamEditor
-                  key={i}
-                  member={member}
-                  uploading={uploadingKey === `team-${i}`}
-                  onChange={(next) => {
-                    const teamMembers = [...(content.about.teamMembers || [])];
-                    teamMembers[i] = next;
-                    setContent({ ...content, about: { ...content.about, teamMembers } });
-                  }}
-                  onUpload={(file) =>
-                    handleUpload(`team-${i}`, file, (prev, url) => {
-                      const teamMembers = [...(prev.about.teamMembers || [])];
-                      teamMembers[i] = { ...teamMembers[i], photoUrl: url };
-                      return { ...prev, about: { ...prev.about, teamMembers } };
-                    })
-                  }
-                  onRemove={() =>
-                    setContent({
-                      ...content,
-                      about: {
-                        ...content.about,
-                        teamMembers: (content.about.teamMembers || []).filter((_, idx) => idx !== i),
-                      },
-                    })
-                  }
-                />
+              {normalizeTeamSections(content.about).map((section, si) => (
+                <div key={section.id || si} className="rounded-xl border border-parchment p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="w-full">
+                      <Field
+                        value={section.heading}
+                        label={`Section ${si + 1} heading (can be renamed)`}
+                        onChange={(heading) => {
+                          const teamSections = [...normalizeTeamSections(content.about)];
+                          teamSections[si] = { ...teamSections[si], heading };
+                          setContent({ ...content, about: withTeamSections(content.about, teamSections) });
+                        }}
+                      />
+                    </div>
+                    <RemoveButton
+                      label="Remove section"
+                      onClick={() => {
+                        const teamSections = normalizeTeamSections(content.about).filter((_, idx) => idx !== si);
+                        setContent({ ...content, about: withTeamSections(content.about, teamSections) });
+                      }}
+                    />
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {section.members.map((member, mi) => (
+                      <TeamEditor
+                        key={`${section.id}-${mi}`}
+                        member={member}
+                        uploading={uploadingKey === `team-${si}-${mi}`}
+                        onChange={(next) => {
+                          const teamSections = [...normalizeTeamSections(content.about)];
+                          const members = [...teamSections[si].members];
+                          members[mi] = next;
+                          teamSections[si] = { ...teamSections[si], members };
+                          setContent({ ...content, about: withTeamSections(content.about, teamSections) });
+                        }}
+                        onUpload={(file) =>
+                          handleUpload(`team-${si}-${mi}`, file, (prev, url) => {
+                            const teamSections = [...normalizeTeamSections(prev.about)];
+                            const members = [...teamSections[si].members];
+                            members[mi] = { ...members[mi], photoUrl: url };
+                            teamSections[si] = { ...teamSections[si], members };
+                            return { ...prev, about: withTeamSections(prev.about, teamSections) };
+                          })
+                        }
+                        onRemove={() => {
+                          const teamSections = [...normalizeTeamSections(content.about)];
+                          teamSections[si] = {
+                            ...teamSections[si],
+                            members: teamSections[si].members.filter((_, idx) => idx !== mi),
+                          };
+                          setContent({ ...content, about: withTeamSections(content.about, teamSections) });
+                        }}
+                      />
+                    ))}
+                    <button
+                      type="button"
+                      className={addButtonClass}
+                      onClick={() => {
+                        const teamSections = [...normalizeTeamSections(content.about)];
+                        teamSections[si] = {
+                          ...teamSections[si],
+                          members: [...teamSections[si].members, emptyTeamMember()],
+                        };
+                        setContent({ ...content, about: withTeamSections(content.about, teamSections) });
+                      }}
+                    >
+                      + Add member
+                    </button>
+                  </div>
+                </div>
               ))}
               <button
                 type="button"
@@ -455,17 +510,14 @@ export default function AdminDashboardPage() {
                 onClick={() =>
                   setContent({
                     ...content,
-                    about: {
-                      ...content.about,
-                      teamMembers: [
-                        ...(content.about.teamMembers || []),
-                        { name: "", role: "", bio: "", photoUrl: "" },
-                      ],
-                    },
+                    about: withTeamSections(content.about, [
+                      ...normalizeTeamSections(content.about),
+                      { id: `section-${Date.now()}`, heading: "New section", members: [] },
+                    ]),
                   })
                 }
               >
-                + Add team member
+                + Add section
               </button>
             </Section>
             <Section title="Why It Matters">
@@ -1645,6 +1697,14 @@ function LearnSection({
       />
     </Section>
   );
+}
+
+function withTeamSections(about: SiteContent["about"], teamSections: TeamSection[]): SiteContent["about"] {
+  return {
+    ...about,
+    teamSections,
+    teamMembers: teamSections.flatMap((section) => section.members),
+  };
 }
 
 function TeamEditor({

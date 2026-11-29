@@ -80,7 +80,19 @@ export async function getContent(): Promise<SiteContent> {
   const rows = (await sql`SELECT data FROM site_content WHERE id = ${ROW_ID} LIMIT 1`) as { data: SiteContent }[];
   const stored = rows[0]?.data;
   if (!stored) return DEFAULT_CONTENT;
-  return deepMerge(DEFAULT_CONTENT, stored);
+  const merged = deepMerge(DEFAULT_CONTENT, stored);
+  const storedAbout = isPlainObject(stored) ? (stored as SiteContent).about : undefined;
+  if (!Array.isArray(storedAbout?.teamSections)) {
+    merged.about.teamSections = [
+      { id: "patron", heading: "Patron", members: [] },
+      {
+        id: "board",
+        heading: "Board members & Management Team",
+        members: storedAbout?.teamMembers?.length ? storedAbout.teamMembers : merged.about.teamMembers,
+      },
+    ];
+  }
+  return merged;
 }
 
 export async function saveContent(content: SiteContent): Promise<void> {

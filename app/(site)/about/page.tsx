@@ -5,6 +5,7 @@ import Ornament from "@/components/Ornament";
 import PageHero from "@/components/PageHero";
 import PhotoPlaceholder from "@/components/PhotoPlaceholder";
 import Reveal from "@/components/Reveal";
+import { normalizeTeamSections } from "@/lib/content";
 import { getContent } from "@/lib/store";
 
 export const revalidate = 0;
@@ -67,28 +68,40 @@ export default async function AboutPage() {
             </div>
             {about.teamIntro && <p className="mx-auto mt-6 max-w-2xl text-ink/75">{about.teamIntro}</p>}
           </Reveal>
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {(about.teamMembers || []).map((member, i) => (
-              <Reveal key={`${member.name}-${i}`} delayMs={(i % 3) * 80}>
-                <article className="h-full overflow-hidden rounded-2xl bg-warm-white shadow-sm ring-1 ring-parchment">
-                  {member.photoUrl ? (
-                    <ContentImage src={member.photoUrl} alt={member.name} className="aspect-[4/3] w-full object-cover" />
-                  ) : (
-                    <PhotoPlaceholder label="Team photograph" className="aspect-[4/3] rounded-none ring-0" />
-                  )}
-                  <div className="p-6">
-                    <h3 className="font-serif text-2xl text-burgundy">{member.name || "Team member"}</h3>
-                    {member.role && (
-                      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gold">{member.role}</p>
-                    )}
-                    <p className="mt-3 text-sm leading-relaxed text-ink/75">
-                      {member.bio || "A short biography will appear here."}
-                    </p>
+          {normalizeTeamSections(about)
+            .filter((section) => section.members.some((member) => member.name || member.bio || member.photoUrl))
+            .map((section) => (
+              <div key={section.id} className="mt-14">
+                <Reveal className="text-center">
+                  <h3 className="font-serif text-2xl font-semibold text-burgundy sm:text-3xl">{section.heading}</h3>
+                  <div className="mt-4 flex justify-center">
+                    <Ornament />
                   </div>
-                </article>
-              </Reveal>
+                </Reveal>
+                <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {section.members.map((member, i) => (
+                    <Reveal key={`${section.id}-${member.name}-${i}`} delayMs={(i % 3) * 80}>
+                      <article className="h-full overflow-hidden rounded-2xl bg-warm-white shadow-sm ring-1 ring-parchment">
+                        {member.photoUrl ? (
+                          <ContentImage src={member.photoUrl} alt={member.name} className="aspect-[4/3] w-full object-cover" />
+                        ) : (
+                          <PhotoPlaceholder label="Team photograph" className="aspect-[4/3] rounded-none ring-0" />
+                        )}
+                        <div className="p-6">
+                          <h4 className="font-serif text-2xl text-burgundy">{member.name || "Team member"}</h4>
+                          {member.role && (
+                            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gold">{member.role}</p>
+                          )}
+                          <p className="mt-3 text-sm leading-relaxed text-ink/75">
+                            {member.bio || "A short biography will appear here."}
+                          </p>
+                        </div>
+                      </article>
+                    </Reveal>
+                  ))}
+                </div>
+              </div>
             ))}
-          </div>
         </div>
       </section>
 

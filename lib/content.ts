@@ -80,6 +80,12 @@ export type TeamMember = {
   photoUrl: string;
 };
 
+export type TeamSection = {
+  id: string;
+  heading: string;
+  members: TeamMember[];
+};
+
 export type NewsArticle = {
   title: string;
   slug: string;
@@ -119,6 +125,7 @@ export type SiteContent = {
     teamHeading: string;
     teamIntro: string;
     teamMembers: TeamMember[];
+    teamSections: TeamSection[];
   };
   workshops: {
     heading: string;
@@ -305,6 +312,27 @@ export const DEFAULT_CONTENT: SiteContent = {
         role: "Team member",
         bio: "A short biography will appear here. Add the photograph and text in the admin.",
         photoUrl: "",
+      },
+    ],
+    teamSections: [
+      { id: "patron", heading: "Patron", members: [] },
+      {
+        id: "board",
+        heading: "Board members & Management Team",
+        members: [
+          {
+            name: "Amritpal Sidhu",
+            role: "Team member",
+            bio: "A short biography will appear here. Add the photograph and text in the admin.",
+            photoUrl: "",
+          },
+          {
+            name: "Jaswinder Hanspal",
+            role: "Team member",
+            bio: "A short biography will appear here. Add the photograph and text in the admin.",
+            photoUrl: "",
+          },
+        ],
       },
     ],
   },
@@ -663,6 +691,29 @@ export function artistCategories(artists: SiteContent["artists"]): ArtistCategor
   return [
     { id: "master", heading: artists.mastersHeading || "Masters & Maestros", intro: artists.mastersIntro || "" },
     { id: "emerging", heading: artists.emergingHeading || "Emerging Artists", intro: artists.emergingIntro || "" },
+  ];
+}
+
+export function emptyTeamMember(): TeamMember {
+  return { name: "", role: "", bio: "", photoUrl: "" };
+}
+
+export function normalizeTeamSections(about: SiteContent["about"]): TeamSection[] {
+  const sections = about.teamSections;
+  if (sections?.length) {
+    return sections.map((section, i) => ({
+      id: section.id?.trim() || slugify(section.heading) || `section-${i + 1}`,
+      heading: section.heading?.trim() || "Team",
+      members: Array.isArray(section.members) ? section.members : [],
+    }));
+  }
+  return [
+    { id: "patron", heading: "Patron", members: [] },
+    {
+      id: "board",
+      heading: "Board members & Management Team",
+      members: about.teamMembers || [],
+    },
   ];
 }
 
